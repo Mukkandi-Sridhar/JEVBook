@@ -1,7 +1,7 @@
 """Pothi.com paperback cover: a flattened, print-safe one-piece wrap (back, spine, front) built from the India cover.
 
 Run after `python3 cover/print_wrap.py` (which writes release/print-india/cover-india-9.5mm.pdf):
-    python3 cover/pothi_wrap.py [--spine-mm 9.7] [--dpi 600]
+    python3 cover/pothi_wrap.py [--spine-mm 9.65] [--dpi 600]
 
 Why flattened: the vector cover uses transparency (the sun's glow, soft gradients, the faint sea of words). A first
 print run from another printer came back with a poor cover, and transparency is what cheap presses most often
@@ -33,7 +33,7 @@ NEW_B = 0.2 * 25.4                # Pothi's bleed, mm
 SPINE = (0x10, 0x16, 0x3A)        # spine colour, #10163A
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--spine-mm", type=float, default=9.7)
+ap.add_argument("--spine-mm", type=float, default=9.65)
 ap.add_argument("--dpi", type=int, default=600)
 a = ap.parse_args()
 S, DPI = a.spine_mm, a.dpi
@@ -82,7 +82,13 @@ wrap.paste(back, (0, 0))
 wrap.paste(new_spine, (back.width, 0))
 wrap.paste(front, (back.width + sw, 0))
 
-W_mm, H_mm = 2 * (TW + NEW_B) + S, TH + 2 * NEW_B
+# Pothi rounds B5 to 6.93 x 9.84 in and flags a cover even 0.003 in larger, so trim the outer bleed evenly to
+# exactly Pothi's expected size (at most a pixel or two, all of it bleed).
+PW, PH = 6.93, 9.84
+want_w, want_h = round((2 * PW + 0.4) * DPI) + sw, round((PH + 0.4) * DPI)
+dx, dy = wrap.width - want_w, wrap.height - want_h
+wrap = wrap.crop((dx // 2, dy // 2, dx // 2 + want_w, dy // 2 + want_h))
+W_mm, H_mm = wrap.width / DPI * 25.4, wrap.height / DPI * 25.4
 DEST.mkdir(parents=True, exist_ok=True)
 tag = f"{S:g}"
 
