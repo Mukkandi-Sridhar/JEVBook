@@ -29,14 +29,19 @@ DEST = ROOT / "release" / "pothi"
 
 TW, TH = 176, 250                 # trim, mm
 OLD_B, OLD_S = 3, 9.5             # the India cover's bleed and spine, mm
-NEW_B = 0.2 * 25.4                # Pothi's bleed, mm
 SPINE = (0x10, 0x16, 0x3A)        # spine colour, #10163A
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--spine-mm", type=float, default=9.65)
 ap.add_argument("--dpi", type=int, default=600)
+ap.add_argument("--bleed-mm", type=float, default=0.2 * 25.4,
+                help="Pothi's 0.2 in by default; 3 for other printers (then no rounding to Pothi's size, and the files "
+                     "go to release/print-flat/)")
 a = ap.parse_args()
-S, DPI = a.spine_mm, a.dpi
+S, DPI, NEW_B = a.spine_mm, a.dpi, a.bleed_mm
+POTHI = abs(NEW_B - 0.2 * 25.4) < 0.01
+if not POTHI:
+    DEST = ROOT / "release" / "print-flat"
 
 
 def px(mm):
@@ -84,13 +89,15 @@ wrap.paste(front, (back.width + sw, 0))
 
 # Pothi rounds B5 to 6.93 x 9.84 in and flags a cover even 0.003 in larger, so trim the outer bleed evenly to
 # exactly Pothi's expected size (at most a pixel or two, all of it bleed).
-PW, PH = 6.93, 9.84
-want_w, want_h = round((2 * PW + 0.4) * DPI) + sw, round((PH + 0.4) * DPI)
+PW, PH = (6.93, 9.84) if POTHI else (TW / 25.4, TH / 25.4)
+want_w = round((2 * PW + 2 * NEW_B / 25.4) * DPI) + sw
+want_h = round((PH + 2 * NEW_B / 25.4) * DPI)
 dx, dy = wrap.width - want_w, wrap.height - want_h
 wrap = wrap.crop((dx // 2, dy // 2, dx // 2 + want_w, dy // 2 + want_h))
 W_mm, H_mm = wrap.width / DPI * 25.4, wrap.height / DPI * 25.4
 DEST.mkdir(parents=True, exist_ok=True)
 tag = f"{S:g}"
+prefix = "cover-pothi" if POTHI else "cover-flat"
 
 
 def guides(im):
@@ -105,7 +112,7 @@ def guides(im):
     return g
 
 
-for im, name in [(wrap, f"cover-pothi-{tag}mm.pdf"), (guides(wrap), f"cover-pothi-{tag}mm-guides.pdf")]:
+for im, name in [(wrap, f"{prefix}-{tag}mm.pdf"), (guides(wrap), f"{prefix}-{tag}mm-guides.pdf")]:
     im.save(DEST / name, "PDF", resolution=DPI, quality=95, title="Ship Real AI (cover)", author="Sridhar Mukkandi")
 
 print(f"cover {W_mm:.2f} x {H_mm:.2f} mm = {W_mm / 25.4:.3f} x {H_mm / 25.4:.3f} in "
